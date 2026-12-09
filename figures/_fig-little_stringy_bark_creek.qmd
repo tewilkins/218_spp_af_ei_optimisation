@@ -1,0 +1,19 @@
+```{r}
+#| label: fig-little_stringy_bark_creek 
+#| warning: false 
+#| message: false 
+#| echo: false 
+#| fig-cap: "Flowpath distances used in the calculation of Effective Imperviousness (EI, in panel A), and Attenuated Forest cover (AF) using the full stream network (in panel B), and the pruned network (panel C), for . For EI, dW is the instream attenuation length using the full stream network, dWs is the instream attenuation length using non-sampleable small streams only, dL is the overland attenuation length using the full stream network, and d2ol is the distance to outlet length from the sampling site. For AF using the full stream network, dW is the instream attenuation length using the full stream network, and dL is the overland attenuation length using the full stream network. For AF using the pruned stream network, dWp is the instream attenuation length using the pruned stream network, and dLp is the overland attenuation length using the pruned stream network. Panel D provides a legend for panels A-C and a table describing each of the flowpath distances." 
+#| fig-width: 8 
+#| fig-height: 6
+
+source(here::here("code/setup.R"))
+source(here::here("af_ei_figure/compile_str_catchment.R"))
+
+layout(matrix(c(1,2,3,4,4,4), nrow = 2, byrow = TRUE), heights = c(1.2, 0.6))
+par(mar = c(0, 0, 0, 0)) # Margins for the three maps
+source(here::here("af_ei_figure/little_stringy_bark_creek_EI.R"))
+source(here::here("af_ei_figure/little_stringy_bark_creek_AF_full.R"))
+source(here::here("af_ei_figure/little_stringy_bark_creek_AF_pruned.R"))
+source(here::here("af_ei_figure/table.R"))
+```

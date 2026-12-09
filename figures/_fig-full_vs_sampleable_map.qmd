@@ -3,9 +3,9 @@
 #| echo: false
 #| warning: false
 #| message: false
-#| fig-width: 12
-#| fig-height: 12
-#| fig-cap: "Sampling locations for the 132 sites (indicated by points) across Naarm/Greater Melbourne (Victoria, Australia).  Lines indicate mapped stream reaches retrieved from the Melbourne Water Stream network database (Walsh, 2023). Streams are shaded to indicate that a stream reach is sampleable (grey) or non-sampleable (blue). Spatial data from sampleable streams were compiled separately from the full network to permit comparison with previous studies that used similar spatial mapping, refered to as the 'pruned' network throughout this study."
+#| fig-width: 8
+#| fig-height: 8
+#| fig-cap: "Sampling locations for the 221 sites (indicated by points) across Naarm/Greater Melbourne (Victoria, Australia).  Lines indicate mapped stream reaches retrieved from the Melbourne Water Stream network database (Walsh, 2023). Streams are shaded to indicate that a stream reach is sampleable (grey) or non-sampleable (blue). Spatial data from sampleable streams were compiled separately from the full network to permit comparison with previous studies that used similar spatial mapping, refered to as the 'pruned' network throughout this study."
 
 # ssh -L 5432:localhost:5432 -C -N -l  tewilkins 172.26.150.60
 # Download required databases (mwbugs and mwstr) to local directory (local_dir):
@@ -26,6 +26,7 @@ for (url in urls){
 
 # Connect to MW databases:
 mwstr <- DBI::dbConnect(RSQLite::SQLite(), dbname = "gpkg/mwstr_v1.3.1.gpkg")
+mwbugs <- DBI::dbConnect(RSQLite::SQLite(), dbname = "gpkg/mwbugs_db_v2.1.1.gpkg")
 
 # mwstr <- DBI::dbConnect(RPostgres::Postgres(),dbname = "mwstr",
 #                           host = "localhost", user = "readonly", password = "reachcode_42")
@@ -33,16 +34,39 @@ mwstr <- DBI::dbConnect(RSQLite::SQLite(), dbname = "gpkg/mwstr_v1.3.1.gpkg")
 streams <- sf::st_read(mwstr, query = "SELECT * FROM streams;")
 coast <- sf::st_read(mwstr, query = "SELECT * FROM coast;")
 
-model_data <- rio::import_list("~/uomShare/wergStaff/tewilkins/git-data/env_optimisation/data/biota_sampprs_for_optimisation.xlsx")
+# Project 3:  Metabarcoded combined-RBA-sample-pair survey of 223 sites across
+#   Melbourne 2021-2024 (Nickname MW metabarcoding survey)
+samples <- DBI::dbGetQuery(mwbugs,
+                           "SELECT * FROM samples
+                           JOIN sample_project_groups
+                           ON samples.smpcode = sample_project_groups.smpcode
+                           WHERE sample_project_groups.project_code = 3;")
+samples$sitecode[grep("TOO",samples$sitecode)] <- "TOO-4334-2"
+samples$sitecode_v12[grep("TOO",samples$sitecode_v12)] <- "TOO_4332c"
+# Remove problem UYT, LOL and SHE samples (problem source data)
+samples <- samples[!samples$smpcode %in% c("384-UYT-199-4-DP","384-LOL-11922-8-EP","384-SHE-1665-6-DP"),]
+sites <- sf::st_read(mwbugs, query =
+                       paste0("SELECT * FROM sites WHERE sitecode_v12 IN ('",
+                              paste(samples$sitecode_v12, collapse = "','"),"');"))
+
+
+
+# 1. Assign MGA Zone 55 (use 7855 for GDA2020, or 28355 for GDA94)
+sf::st_crs(streams) <- 7855
+sf::st_crs(coast) <- 7855
+sf::st_crs(sites) <- 7855
+
 # list2env(model_data, globalenv())
-sampprs <- model_data$sampprs
+sites <- sf::st_transform(sites, crs = 4326)
+sites$coord_X <- sf::st_coordinates(sites)[,1]
+sites$coord_Y <- sf::st_coordinates(sites)[,2]
 
 stream_data_wgs84 <- sf::st_transform(streams$geom, crs = 4326)
 coast_data_wgs84 <- sf::st_transform(coast$geom, crs = 4326)
-stream_coord <- st_coordinates(stream_data_wgs84)
-site_points <- data.frame(X = sampprs$coord_X,
-                          Y = sampprs$coord_Y,
-                          dupe = as.integer(duplicated(sampprs$coord_X)))
+stream_coord <- sf::st_coordinates(stream_data_wgs84)
+site_points <- data.frame(X = sites$coord_X,
+                          Y = sites$coord_Y,
+                          dupe = as.integer(duplicated(sites$coord_X)))
 
 streams$sampleable[streams$sampleable == 0] <- "Non-sampleable"
 streams$sampleable[streams$sampleable == 1] <- "Sampleable"
@@ -55,11 +79,13 @@ streams$sampleable[streams$sampleable == 1] <- "Sampleable"
 # Reorder stream_data_wgs84 to match sorted order in streams:
 #stream_data_wgs84 <- stream_data_wgs84[match(streams$geom, stream_data_wgs84$geom),]
 
+library(ggplot2)
+library(ggspatial)
 ggplot() +
-  geom_sf(data = stream_data_wgs84, aes(color = streams$sampleable), fill = NA) +
+  geom_sf(data = stream_data_wgs84, aes(color = streams$sampleable), fill = NA, linewidth = 0.5) +
   scale_color_manual(values = c("powderblue","grey50"), name = "Stream network\nmapping region") + 
   geom_sf(data = coast_data_wgs84, fill = NA) +
-  #geom_point(data = site_points, aes(x = X, y = Y), pch = 19, size = 1) +
+  geom_point(data = site_points, aes(x = X, y = Y), pch = 17, size = 1.75) +
   annotation_scale(location = "bl", width_hint = 0.5) +
   annotation_north_arrow(location = "bl", which_north = "true", pad_x = unit(0.75, "in"), 
                          pad_y = unit(0.25, "in"), 
@@ -72,11 +98,18 @@ ggplot() +
    xlab("Longitude") + ylab("Latitude") + 
   theme(panel.background = element_rect(fill = "white", color = NA),
         plot.background = element_rect(fill = "white", color = NA),
-        panel.border = element_rect(colour = "black", fill=NA, size=1))
+        panel.border = element_rect(colour = "black", fill=NA, size=1)) +
+  
+  # Place the legend inside the figure panel:
+  theme(legend.position = c(0.90, 0.10),
+        legend.background = element_rect(fill = "white", color = "black"),
+        legend.key = element_rect(fill = "white", color = NA),
+        legend.title = element_text(size = 10),
+        legend.text = element_text(size = 8))
 
 
 
 DBI::dbDisconnect(mwstr)
-
+DBI::dbDisconnect(mwbugs)
 
 ```

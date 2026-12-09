@@ -374,6 +374,12 @@ loo_time # Time difference of 11.75039 mins
 
 ```
 
+LOO-IC should be computed across all variants and network types. The following chunk computes both together:
+
+```{r}
+
+```
+
 ### Effective imperviousness
 
 Effective imperviousness (EI) variants were generated using the same methods as in the multi-taxon models, and the SIGNAL models were run for each of the EI variants. The results are saved in `ei_optm/loo_ei_signal.rds`. As we determined an optimal weight for W based on SIGNAL score, we ran a larger number of EI variants than were run in the multi-taxon models.
@@ -515,7 +521,6 @@ loo_time # Time difference of 24.15668 mins
 
 ```
 
-
 ```{r}
 #| label: loo_af_full_and_pruned_models
 #| eval: false
@@ -535,6 +540,13 @@ loo_list_2 <- lapply(loo_files_2, readRDS)
 loo_list <- lapply(c(loo_files_1, loo_files_2), readRDS)
 
 loo_af_both_signal <- as.data.frame(loo::loo_compare(loo_list))
+
+loo_af_both_signal$L <- as.numeric(gsub(".*l([0-9]+).*", "\\1", rownames(loo_af_both_signal)))
+loo_af_both_signal$W <- as.numeric(gsub(".*w([0-9]+).*", "\\1", rownames(loo_af_both_signal)))
+loo_af_both_signal$map <- ifelse(grepl("full", rownames(loo_af_both_signal)), "full", "pruned")
+loo_af_both_signal$looic_diff <- loo_af_both_signal$looic - min(loo_af_both_signal$looic)
+
+saveRDS(loo_af_both_signal, "temp/af_loo_signal.rds")
 
 ```
 
@@ -627,7 +639,7 @@ af_W_signal_plausible_range <- range(loo_af_signal$W[which(loo_af_signal$plausib
 
 ```
 
-The optimal AF variant for SIGNAL was found to be L = 1 m (plausible range: 1 - 10 m) and W = 400 m (plausible range: 400 - 1600 m). ΔLOO-IC increased with increasing L and W, suggesting that the optimal AF variant for SIGNAL is likely to be one of the smaller variants. However, All AF variants trialed were within 8 LOO-IC units, or within 2 ΔELPD/ΔSE units, indicating that all AF variants were plausible with the full stream network. Thus, the results suggest that SIGNAL is not sensitive to the choice of AF variant, and that the optimal AF variant for SIGNAL is not determined to be different to the multi-taxon model. 
+The optimal AF variant for SIGNAL was found to be L = 1 m (plausible range: 1 - 10 m) and W = 400 m (plausible range: 400 - 1600 m). ΔLOO-IC increased with increasing L and W, suggesting that the optimal AF variant for SIGNAL is likely to be one of the smaller variants. However, All AF variants trialed were within 8 LOO-IC units, or within 2 ΔELPD/ΔSE units, indicating that all AF variants were plausible with the full stream network. Thus, the results suggest that SIGNAL is not sensitive to the choice of AF variant, and that the optimal AF variant for SIGNAL is not determined to be different to the multi-taxon model.
 
 ### SIGNAL AF variants using the pruned network
 
@@ -718,7 +730,7 @@ af_big_W_signal_plausible_range <- range(loo_af_big_signal$W[which(loo_af_big_si
 
 ```
 
-Using the pruned network, the optimal AF variant for SIGNAL was found to be L = 1 m (plausible range: 0 - 8 m) and W = 200 m (plausible range: 200 - 800 m). ΔLOO-IC increased with increasing L and W, suggesting the true optimal AF variant for SIGNAL is likely to be close to this variant. Furthermore, the optimal L and W values for SIGNAL were found to be the same as those for the multi-taxon model, suggesting that the influence of small stream mapping influences the optimal AF variant for both multi-taxon occurrence and SIGNAL score models. However, only 78% of the AF variants trialed were within 8 LOO-IC units, or within 2 ΔELPD/ΔSE units, indicating that most AF variants were equally plausible with the pruned stream network. In comparison to the full stream network, this suggests that SIGNAL is more sensitive to the choice of AF variant when using the pruned stream network, but is still less suited for hyperparameter tuning than the multi-taxon model. 
+Using the pruned network, the optimal AF variant for SIGNAL was found to be L = 1 m (plausible range: 0 - 8 m) and W = 200 m (plausible range: 200 - 800 m). ΔLOO-IC increased with increasing L and W, suggesting the true optimal AF variant for SIGNAL is likely to be close to this variant. Furthermore, the optimal L and W values for SIGNAL were found to be the same as those for the multi-taxon model, suggesting that the influence of small stream mapping influences the optimal AF variant for both multi-taxon occurrence and SIGNAL score models. However, only 78% of the AF variants trialed were within 8 LOO-IC units, or within 2 ΔELPD/ΔSE units, indicating that most AF variants were equally plausible with the pruned stream network. In comparison to the full stream network, this suggests that SIGNAL is more sensitive to the choice of AF variant when using the pruned stream network, but is still less suited for hyperparameter tuning than the multi-taxon model.
 
 ### SIGNAL EI variants
 
@@ -827,7 +839,7 @@ L_plausible_range_multitaxon <- range(loo_ei_multitaxon$L[loo_ei_multitaxon$plau
 
 ```
 
-For EI, the optimal variant was sW = 1600 m (plausible range 1 m - Inf.), L = 1 m (plausible range: 1 m - 64 m), and W = 4800 m (plausble range: 1600 m - Inf.). This differed slightly to the optimal variant in the multi-taxon model, which was sW = 4 m (plausible range: 4 - 16 m), L = 1 m (plausible range: 1 - 4 m), and W = Inf. The open contour in Panel A suggests that the optimal L is potentially greater than 64 m, but still suggests that weighting by overland distance will improve prediction over unweighted total imperviousness. Similarly, the plausible range of sW included all modelled variants, but ΔLOO-IC trended towards 0 as sW increased. The plausible ranges for L and sW included the optimum determined by the multi-taxon model, though this may be attributed to low discrimination between models with SIGNAL rather than a true reflection of optimal weights. Panel B shows that weighting W along large streams is important for SIGNAL for plausible variants of sW and L, which may be due to the fact that the SIGNAL model is developed specifically to measure water quality impairment, and therefore the effects of imperviousness on SIGNAL are possibly more localized. 
+For EI, the optimal variant was sW = 1600 m (plausible range 1 m - Inf.), L = 1 m (plausible range: 1 m - 64 m), and W = 4800 m (plausble range: 1600 m - Inf.). This differed slightly to the optimal variant in the multi-taxon model, which was sW = 4 m (plausible range: 4 - 16 m), L = 1 m (plausible range: 1 - 4 m), and W = Inf. The open contour in Panel A suggests that the optimal L is potentially greater than 64 m, but still suggests that weighting by overland distance will improve prediction over unweighted total imperviousness. Similarly, the plausible range of sW included all modelled variants, but ΔLOO-IC trended towards 0 as sW increased. The plausible ranges for L and sW included the optimum determined by the multi-taxon model, though this may be attributed to low discrimination between models with SIGNAL rather than a true reflection of optimal weights. Panel B shows that weighting W along large streams is important for SIGNAL for plausible variants of sW and L, which may be due to the fact that the SIGNAL model is developed specifically to measure water quality impairment, and therefore the effects of imperviousness on SIGNAL are possibly more localized.
 
 ## Conclusions
 

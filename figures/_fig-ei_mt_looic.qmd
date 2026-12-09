@@ -1,0 +1,102 @@
+```{r}
+#| label: fig-ei_mt_looic
+#| fig-width: 8
+#| fig-height: 6
+#| message: false
+#| warning: false
+#| echo: false
+#| fig-cap: "Panel A shows a contour plot of differences in Leave-One-Out Information Criterion (ΔLOO-IC) from the optimal multi-taxon model (given by ΔLOO-IC = 0) for weighted impervious cover with varying parameterisations of in-stream (W, in kilometers), overland (L, in meters), and small stream (sW, in meters) half-decay distances (HDDs). The red cross shows the variant with ΔLOO-IC = 0, and two other variants with very similar performance (ΔLOO-IC < 4) are shown with solid grey shapes (▽ and ○, also in Panel B). Empty grey points show variants of L and sW that were trialed in the study. Panel B shows ΔLOO-IC profiles for W for three similarly-performing variants of L and sW, including unweighted W, represented by solid shapes (optimal model in red). Panels C and D show ΔLOO-IC profiles for L given optimal sW (4 m and 16 m), and sW given optimal L (1 m and 4 m). The horizontal dashed line in panels B, C and D show the threshold for ΔLOO-IC = 8, which is used to identify the range of HDDs that are equally plausible (i.e., ΔLOO-IC < 8)."
+
+n_way_comparison <- read.csv(here::here("temp/ei_multi_taxon_loo_comparison.csv"), row.names = 1)
+
+Ls <- unique(n_way_comparison$L[n_way_comparison$L != Inf]); Ls <- Ls[order(Ls)]; 
+sWs <- unique(n_way_comparison$sW[n_way_comparison$sW != Inf]); sWs <- sWs[order(sWs)];
+
+elpd_mat <- matrix(nrow = length(Ls), ncol = length(sWs))
+for(i in 1:length(Ls)){
+  for(j in 1:length(sWs)){
+    if(sum(n_way_comparison$L == Ls[i] & n_way_comparison$sW == sWs[j]) > 0)
+      elpd_mat[i,j] <- n_way_comparison$looic_diff[n_way_comparison$L == Ls[i] & 
+                                                     n_way_comparison$sW == sWs[j] & 
+                                                     n_way_comparison$W == Inf]
+  }
+}
+
+textsize <- 1
+
+# set layout:
+par(mar = c(4,4,2,2))
+layout(matrix(c(1,2,3,4), 2,2, byrow = TRUE), widths = c(8,8), heights = c(8,8))
+
+contour(log(sWs), log(Ls + 1), t(elpd_mat), ylab = "L (m)", 
+        xlim = log(c(2,100)),
+        xlab = "sW (m)", axes = FALSE, levels = c(5,10,20,40,80,120))
+
+pch_L1_sW4 <- 24
+pch_L2_sW8 <- 21
+pch_L4_sW16 <- 25
+
+# Plot the single optimal point (L = 1 m, sW = 4 m):
+trials <- n_way_comparison[n_way_comparison$L != Inf & n_way_comparison$sW != Inf & n_way_comparison$W == Inf,]
+points(log(trials$sW), log(trials$L+1), pch = 1, col = "grey", cex = 0.5)
+points(log(4),log(1+1), pch = 3, col = "red")
+points(log(8),log(2+1), pch = pch_L2_sW8, bg = "grey")
+points(log(16),log(4+1), pch = pch_L4_sW16, bg = "grey")
+xticks <- c(4,8,16,32,64,96,182,264,512)
+axis(2, at = log(c(0,1,2,4,8,16,32,64) + 1), labels = c(0,1,2,4,8,16,32,64), las = 1, cex.axis = 0.8); 
+axis(1, at = log(xticks), labels = xticks, las = 1, cex.axis = 0.8) ; box(bty = "l")
+title(main = "A.", adj = 0)
+title(main = "W = Unweighted", adj = 0.95)
+
+Ws_16 <- n_way_comparison[grep("ei_L4_sW16_",n_way_comparison$model),]
+Ws_8 <- n_way_comparison[grep("ei_L2_sW8_",n_way_comparison$model),]
+Ws_1 <- n_way_comparison[grep("ei_L1_sW4_",n_way_comparison$model),]
+Ws_1 <- Ws_1[Ws_1$W != "4800",]  # unnecessary out of order point
+# # Adjust Ws_16 so that the delta loo_ics are anchored on (the more optimal Ws_1)
+# Ws_16$looic_diff <- Ws_16$looic_diff + (Ws_16$looic[1] - Ws_1$looic[1])
+
+plot(log(Ws_16$W[Ws_16$W != Inf]), Ws_16$looic_diff[Ws_16$W != Inf], type = "b", 
+     xlim = log(c(200,1e5)), ylim = c(0,600), axes = FALSE, xlab = "W (km)", 
+     ylab = expression(Delta * " LOO-IC"), pch = pch_L4_sW16, bg = "grey")
+lines(log(Ws_1$W[Ws_1$W != Inf]), Ws_1$looic_diff[Ws_1$W != Inf], type = "b",
+      pch = pch_L1_sW4, bg = "red")
+abline(h = c(8), lty = 3)
+points(log(1e5),  Ws_16$looic_diff[Ws_16$W == Inf], pch = pch_L4_sW16, bg = "grey")
+points(log(1e5),  Ws_1$looic_diff[Ws_1$W == Inf], pch = pch_L1_sW4, bg = "grey")
+points(log(1e5),  Ws_8$looic_diff, pch = pch_L2_sW8, bg = "grey")
+axis(1, at = log(c(400,1600,6400,25600,1e5)), 
+     labels = c(c(0.4,1.6,6.4,25.6,"Unweighted")), cex.axis = 0.8)
+axis(2, las = 1, cex.axis = 0.8); box(bty="l")
+legend("topright", pch = c(24, 25, 21), pt.bg = c("red", "grey","grey"),
+       legend = c("L 1 m, sW 4 m", "L 4 m, sW 16 m","L 2 m, sW 8 m"), cex = textsize, bty = "n")
+title(main = "B.", adj = 0)
+
+plot(Ls, elpd_mat[,which(sWs == 4)], 
+     type ="l", xlab = "L (m)", 
+     ylim = c(0, 150),
+     xlim = c(0, 16),
+     ylab = expression(Delta * "LOO-IC"), axes = FALSE)
+lines(Ls, elpd_mat[ ,which(sWs == 16)], lty = 2)
+axis(1, at = seq(0, 20, 4), labels = seq(0, 20, 4))
+axis(2, las = 1)
+box(bty = "l")
+abline(h = c(8), lty = 3)
+title(main = "C.", adj = 0)
+title(main = "W = Unweighted", adj = 0.95)
+legend("topleft", lty = c(1,2), legend = c("sW = 4 m","sW = 16 m"), bty = "n", cex = textsize)
+
+plot(log(sWs), elpd_mat[which(Ls == 1),], 
+     type ="l", xlab = "sW (m)", 
+     ylim = c(0, 150),
+     xlim = c(0, log(800)),
+     ylab = expression(Delta * "LOO-IC"), axes = FALSE)
+lines(log(sWs), elpd_mat[which(Ls == 4), ], lty = 2)
+axis(1, at = log(sWs[seq(1,length(sWs),2)]), labels = sWs[seq(1,length(sWs),2)])
+axis(2, las = 1)
+box(bty = "l")
+abline(h = c(8), lty = 3)
+title(main = "D.", adj = 0)
+title(main = "W = Unweighted", adj = 0.95)
+legend("topleft", lty = c(1,2), legend = c("L = 1 m", "L = 4 m"), bty = "n", cex = textsize)
+
+```

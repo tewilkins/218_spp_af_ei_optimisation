@@ -1,0 +1,102 @@
+```{r}
+#| label: fig-af_signal_looic
+#| fig-width: 8
+#| fig-height: 6
+#| message: false
+#| warning: false
+#| echo: false
+#| fig-cap: "Panels A and B show contour plot of differences in Leave-One-Out Information Criterion (ΔLOO-IC) from the optimal SIGNAL score model (given by ΔLOO-IC = 0) for weighted forest cover with varying parameterisations of in-stream (W, in kilometers) and overland (L, in meters) half-decay distances (HDDs). Models were fitted to weighted forest cover calculated from the full stream network (A) and a subset of the network using large streams only, referred to as 'pruned' network (B). The red crosses shows variants with ΔLOO-IC = 0 in both network contours. Grey points show variants L and W that were trialed in the study. Panel C and D show ΔLOO-IC profiles for L given optimal W (400 m in the full network, 200 m in the pruned network), and W given optimal L (1 m in both networks). The horizontal dashed line in panels C and D shows the threshold for ΔLOO-IC = 8, which is used to identify the range of HDDs that are equally plausible (i.e., ΔLOO-IC < 8)."
+
+
+af_loo_table <- readRDS(file = here::here("temp/af_loo_signal.rds"))
+
+af_loo_full <- af_loo_table[af_loo_table$map == "full" & !is.na(af_loo_table$L),]
+af_loo_pruned <- af_loo_table[af_loo_table$map == "pruned" & !is.na(af_loo_table$L),]
+
+# Remove two other variants and find the best af variant from full network
+af_loo_full <- af_loo_full[af_loo_full$L != 3.75,]
+af_loo_full <- af_loo_full[!(af_loo_full$W %in% c(625, 633)),]
+
+# Find the best point:
+best_af_full <- af_loo_full[which.min(af_loo_full$looic_diff),]
+best_af_pruned <- af_loo_pruned[which.min(af_loo_pruned$looic_diff),]
+
+# Construct matrices of elpd for contour plots:
+Ls <- c(0, 1,2,4,6,8,10, 16, 32, 64)
+Ws <- c(200, 400,600,800,1000,1200,1400,1600,1800,2000,2200)
+
+elpd_mat_full <- elpd_mat_pruned <- matrix(nrow = length(Ls), ncol = length(Ws))
+for(i in 1:length(Ls)){
+  for(j in 1:length(Ws)){
+    # Loop through each valid combination in full network:
+    if(length(which(af_loo_full$L == Ls[i] & af_loo_full$W == Ws[j])) > 0)
+      elpd_mat_full[i,j] <- af_loo_full$looic_diff[which(af_loo_full$L == Ls[i] & af_loo_full$W == Ws[j])]
+    
+    # Loop through each valid combination in pruned network:
+    if (length(which(af_loo_pruned$L == Ls[i] & af_loo_pruned$W == Ws[j])) > 0)
+      elpd_mat_pruned[i,j] <- af_loo_pruned$looic_diff[which(af_loo_pruned$L == Ls[i] & af_loo_pruned$W == Ws[j])]
+  }
+}
+
+# Remove rows, then columns where all are NA:
+elpd_mat_full <- elpd_mat_full[apply(elpd_mat_full, 1, function(x) !all(is.na(x))),]
+elpd_mat_full <- elpd_mat_full[,apply(elpd_mat_full, 2, function(x) !all(is.na(x)))]
+
+elpd_mat_pruned <- elpd_mat_pruned[apply(elpd_mat_pruned, 1, function(x) !all(is.na(x))),]
+elpd_mat_pruned <- elpd_mat_pruned[,apply(elpd_mat_pruned, 2, function(x) !all(is.na(x)))]
+
+
+# set layout:
+par(mar = c(4,4,1,1))
+layout(matrix(c(1,2,3,4), 2,2, byrow = TRUE), widths = c(8,8), heights = c(8,8))
+
+Ws_full <- sort(unique(af_loo_full$W))
+Ls_full <- sort(unique(af_loo_full$L))
+Ws_pruned <- sort(unique(af_loo_pruned$W))
+Ls_pruned <- sort(unique(af_loo_pruned$L))
+
+
+
+contour(Ws_full, Ls_full, t(elpd_mat_full), ylab = "L (m)", xlab = "W (km)", axes = FALSE, levels = c(4, 6, 8, 10, 12, 14, 16, 18, 20))
+abline(h = best_af_full$L, v = best_af_full$W, lty = 3)
+points(af_loo_full$W, af_loo_full$L, pch = 1, col = "grey", cex = 0.5)
+points(best_af_full$W, best_af_full$L, pch = 3, col = "red")
+axis(2, at = seq(0, 10, 2), labels = seq(0, 10, 2)); box(); # title("B.", adj = 0)
+axis(1, at = seq(0,2400,400), labels = seq(0,2400,400)/1000, las= 1)
+title(main = "A.", adj = 0)
+title(main = "Full stream network", adj = 1)
+
+contour(Ws_pruned, Ls_pruned, t(elpd_mat_pruned), ylab = "L (m)", xlab = "W (km)", axes = FALSE, levels = c(4, 6, 8, 10, 12, 14, 16, 18, 20))
+abline(h = best_af_pruned$L, v = best_af_pruned$W, lty = 3)
+points(af_loo_pruned$W, af_loo_pruned$L, pch = 1, col = "grey", cex = 0.5)
+points(best_af_pruned$W, best_af_pruned$L, pch = 3, col = "red")
+axis(2, at = seq(0, 75, 15), labels = seq(0, 75, 15)); box(); # title("B.", adj = 0)
+axis(1, at = seq(0,2400,400), labels = seq(0,2400,400)/1000, las= 1)
+title(main = "B.", adj = 0)
+title(main = "Pruned stream network", adj = 1)
+
+plot(Ls_full,elpd_mat_full[,which(Ws_full == 400)], 
+     type ="l", xlab = "L (m)", 
+     ylim = c(0, 20),
+     xlim = c(0, 10),
+     ylab = expression(Delta * "LOO-IC"), axes = FALSE)
+lines(Ls_pruned[which(Ls_pruned < 20)], elpd_mat_pruned[which(Ls_pruned < 20),which(Ws_pruned == 200)], lty = 2)
+axis(1, at = seq(0, 10, 2), labels = seq(0, 10, 2))
+axis(2, las = 1)
+box(bty = "l")
+abline(h = c(8), lty = 3)
+title(main = "C.", adj = 0)
+legend("topleft", lty = c(1,2), legend = c("Full network (W = 0.4 km)","Pruned network (W = 0.2 km)"), bty = "n")
+
+plot(Ws_full,elpd_mat_full[which(Ls_full == 1),], type ="l",
+     xlab = "W (km)", ylab = expression(Delta * "LOO-IC"), axes = FALSE,
+     ylim = c(0, 20),
+     xlim = c(200, 1600))
+lines(Ws_pruned, elpd_mat_pruned[which(Ls_pruned == 1),], lty = 2)
+axis(1, at = seq(0,2400,400), labels = seq(0,2400,400)/1000, las= 1)
+axis(2, las = 1); box(bty = "l")
+abline(h = c(8), lty = 3)
+title(main = "D.", adj = 0)
+legend("topleft", lty = c(1,2), legend = c("Full network (L = 1 m)","Pruned network (L = 1 m)"), bty = "n")
+
+```

@@ -1,0 +1,97 @@
+```{r}
+#| label: tbl-HDD-summaries
+#| eval: true
+#| echo: false
+#| tbl-cap: "Summary of the plausible half-decay distances (HDDs) for attenuated forest cover (AF) and effective impervious surface cover (EI) derived from multi-taxon models fitted with joint species distribution models (JSDMs). The table includes the model endpoint (either SIGNAL or multi-taxon), the variable undergoing optimisation, the optimal HDDs derived from Leave-One-Out Information Criterion (LOO-IC), and the range of plausible parameterisations for each of L, W and sW (if applicable)."
+
+### Table of optimal HDDs, plausible HDDs, 
+# Summary of optimal half-decay distances (HDD) and plausible ranges.
+# Values are from the current Results (single rank per model: lowest LOO-IC variant
+# and the range of variants within the plausibility threshold).
+# Walsh & Webb (2014) and EI by Walsh & Kunapo (2009)
+
+hdd_summaries <- data.frame(
+  mod_type = c("SIGNAL",
+               "SIGNAL",
+               "Multi-taxon",
+               "Multi-taxon",
+               "SIGNAL (Walsh & Webb 2014)",
+               "SIGNAL",
+               "Multi-taxon",
+               "SIGNAL (Walsh & Kunapo 2009)"),
+  Network = c("Pruned",
+              "Full",
+              "Pruned",
+              "Full",
+              "Past Study",
+              "Full",
+              "Full",
+              "Past Study"),
+  Predictor = c("AF", "AF", "AF", "AF", "AF",
+                "EI", "EI", "EI"),
+  optimal_L = c("1 m",
+                "1 m",
+                "1 m",
+                "1 m",
+                "35 m",
+                "1 m",
+                "1 m",
+                "13.56 m"),
+  plausible_L = c("0-8 m",
+                  "1-10 m",
+                  "1-2 m",
+                  "1-2 m",
+                  "26-50 m",
+                  "1-64 m",   # contour open: optimal L may exceed 64 m
+                  "1-4 m",     # Results text also gives 1-8 m; reconcile
+                  "0.2-18 m"),
+  optimal_W = c("200 m",
+                "400 m",
+                "200 m",
+                "1.6 km",
+                "1 km",
+                "4.8 km",
+                "\u221e",
+                "\u221e"),
+  plausible_W = c("200-800 m",
+                  "400 m-1.6 km",
+                  "200 m",
+                  "1.4-1.8 km",
+                  "750 m-1.3 km",
+                  "1.6-25.6 km",
+                  "\u221e",
+                  "\u221e"),
+  optimal_sW = c("-", "-", "-", "-", "-",
+                 "1.6 km",
+                 "4 m",
+                 "-"),
+  plausible_sW = c("-", "-", "-", "-", "-",
+                   "1 m-3.2 km",
+                   "4-16 m",
+                   "-")
+)
+
+colnames(hdd_summaries) <- c("Model Endpoint", "Network", "Predictor",
+                             "Overland HDD (L)_Optimal", "Overland HDD (L)_Plausible range",
+                             "In-stream HDD (W)_Optimal", "In-stream HDD (W)_Plausible range",
+                             "Small in-stream HDD (sW)_Optimal", "Small in-stream HDD (sW)_Plausible range")
+
+# Re-order so that the multi-taxon models are together, and the SIGNAL models are together, and the Walsh & Webb (2014) and Walsh & Kunapo (2009) studies are at the end.
+hdd_summaries_sorted <- hdd_summaries[c(4,3,2,1,5,7,6,8),]
+
+
+font <- "Helvetica"
+ft <- flextable::flextable(hdd_summaries_sorted)
+ft <- flextable::separate_header(ft, split = "_")
+ft <- flextable::align(ft, align = "center", part = "all")
+ft <- flextable::valign(ft, valign = "top", part = "all")
+ft <- flextable::font(ft,fontname = font, part = "all")
+ft <- flextable::fontsize(ft, size = 8, part = "all")
+ft <- flextable::padding(ft, padding.top = 2,  padding.bottom = 2, part = "all")
+ft <- flextable::autofit(ft)
+ft
+
+# std_border <- fp_border(color = "lightgray")
+# ft_hdds <- flextable::hline(ft_hdds, i = 6, border = std_border, part = "body")
+# ft_hdds
+```

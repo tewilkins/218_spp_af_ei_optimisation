@@ -6,12 +6,13 @@
 #| message: false
 #| fig-width: 8
 #| fig-height: 8
-#| fig-cap: "Maps of the 132 sampling sites across Naarm/Grater Melbourne and their corresponding environmental descriptors. Light blue lines indicate sampleable stream reaches, black lines indicate coastline. Panel A shows proportional total catchment forest cover derived from Nearmap AI 2022 mapping data; darker shades of green denote higher cover. Panel B shows proportional total catchment imperviousness derived from Nearmap AI 2022 mapping data; darker shades of grey denote greater imperviousness. Panel C. Annual mean daily temperature (°C) for the 30-year period 1993-2022 (inclusive); lower temperatures are denoted by yellow, grading to higher temperatures denonted by red. Panel D shows mean annual discharge depth (mm) from 1911-2022; darker shades of blue denote higher discharge depth."
+#| fig-cap: "Maps of the 221 sampling sites across Naarm/Grater Melbourne and their corresponding environmental descriptors. Light blue lines indicate sampleable stream reaches, black lines indicate coastline. Panel A shows proportional total catchment forest cover derived from Nearmap AI 2022 mapping data; darker shades of green denote higher cover. Panel B shows proportional total catchment imperviousness derived from Nearmap AI 2022 mapping data; darker shades of grey denote greater imperviousness. Panel C. Annual mean daily temperature (°C) for the 30-year period 1993-2022 (inclusive); lower temperatures are denoted by yellow, grading to higher temperatures denonted by red. Panel D shows mean annual discharge depth (mm) from 1911-2022; darker shades of blue denote higher discharge depth."
 
 # ssh -L 5432:localhost:5432 -C -N -l  tewilkins 172.26.150.60
 
-mwbugs <- RPostgres::dbConnect(RPostgres::Postgres(), "mwbugs", host = "localhost", port = 5432, user = "readonly", password = "reachcode_42")
-mwstr <- RPostgres::dbConnect(RPostgres::Postgres(), "mwstr", host = "localhost", port = 5432, user = "readonly", password = "reachcode_42")
+# Connect to MW databases:
+mwstr <- DBI::dbConnect(RSQLite::SQLite(), dbname = "gpkg/mwstr_v1.3.1.gpkg")
+mwbugs <- DBI::dbConnect(RSQLite::SQLite(), dbname = "gpkg/mwbugs_db_v2.1.1.gpkg")
 # load_all_mwbugs_tables(db_mwbugs)
 
 

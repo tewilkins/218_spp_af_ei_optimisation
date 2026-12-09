@@ -184,10 +184,14 @@ write.csv(n_way_comparison, file = "temp/af_big_multi_taxon_loo_comparison.csv")
 ```{r}
 #| echo: false
 
-# Joint loo-comparison of AF and AF_big variants
-load("~/uomShare/wergStaff/ChrisW/temp/loo_list_opt_big_af.rda")
-load("~/uomShare/wergStaff/ChrisW/temp/loo_list_opt_af.rda")
+# # Joint loo-comparison of AF and AF_big variants
+# load("~/uomShare/wergStaff/ChrisW/temp/loo_list_opt_big_af.rda")
+# loo_list <- loo_list_af_big
+# 
+# load("~/uomShare/wergStaff/ChrisW/temp/loo_list_opt_af.rda")
+# loo_list <- loo_list_af
 
+af_loo_table <- readRDS(file = "temp/af_loo_table.rds")
 
 
 
@@ -241,6 +245,109 @@ abline(h = c(8), lty = 3)
 title(main = "C.", adj = 0)
 
 ```
+
+
+With af and af_big together:
+
+
+```{r}
+#| label: fig-af_elpds_all
+#| fig-width: 12
+#| fig-height: 15
+#| fig-cap: "A. Contour plot of model plausibility with different variants of AF based on $\delta$LOO-IC. The red crosses shows two variants with $\delta$LOO-IC < 5 (the optimal, zero value was L 1, W 1600 m), and the profiles of $\delta$ELPD along B. L, given the optimal W and C. W, given the optimal L.  The horizontal lines in B and C identify $\delta$LOO-IC = 2 and 4."
+
+
+af_loo_table <- readRDS(file = "temp/af_loo_table.rds")
+
+af_loo_full <- af_loo_table[af_loo_table$map == "full" & !is.na(af_loo_table$L),]
+af_loo_pruned <- af_loo_table[af_loo_table$map == "pruned" & !is.na(af_loo_table$L),]
+
+# Remove two other variants and find the best af variant from full network
+af_loo_full <- af_loo_full[af_loo_full$L != 3.75,]
+af_loo_full <- af_loo_full[!(af_loo_full$W %in% c(625, 633)),]
+
+# Find the best point:
+best_af_full <- af_loo_full[which.min(af_loo_full$looic_diff),]
+best_af_pruned <- af_loo_pruned[which.min(af_loo_pruned$looic_diff),]
+
+# Construct matrices of elpd for contour plots:
+Ls <- c(1,2,4,6,8,10, 16, 32, 64)
+Ws <- c(200, 400,600,800,1000,1200,1400,1600,1800,2000,2200)
+
+elpd_mat_full <- elpd_mat_pruned <- matrix(nrow = length(Ls), ncol = length(Ws))
+for(i in 1:length(Ls)){
+  for(j in 1:length(Ws)){
+    # Loop through each valid combination in full network:
+    if(length(which(af_loo_full$L == Ls[i] & af_loo_full$W == Ws[j])) > 0)
+      elpd_mat_full[i,j] <- af_loo_full$looic_diff[which(af_loo_full$L == Ls[i] & af_loo_full$W == Ws[j])]
+    
+    # Loop through each valid combination in pruned network:
+    if (length(which(af_loo_pruned$L == Ls[i] & af_loo_pruned$W == Ws[j])) > 0)
+      elpd_mat_pruned[i,j] <- af_loo_pruned$looic_diff[which(af_loo_pruned$L == Ls[i] & af_loo_pruned$W == Ws[j])]
+  }
+}
+
+# Remove rows, then columns where all are NA:
+elpd_mat_full <- elpd_mat_full[apply(elpd_mat_full, 1, function(x) !all(is.na(x))),]
+elpd_mat_full <- elpd_mat_full[,apply(elpd_mat_full, 2, function(x) !all(is.na(x)))]
+
+elpd_mat_pruned <- elpd_mat_pruned[apply(elpd_mat_pruned, 1, function(x) !all(is.na(x))),]
+elpd_mat_pruned <- elpd_mat_pruned[,apply(elpd_mat_pruned, 2, function(x) !all(is.na(x)))]
+
+
+# set layout:
+par(mar = c(4,4,1,1))
+layout(matrix(c(1,2,3,4), 2,2, byrow = TRUE), widths = c(8,8), heights = c(10,8))
+
+Ws_full <- sort(unique(af_loo_full$W))
+Ls_full <- sort(unique(af_loo_full$L))
+Ws_pruned <- sort(unique(af_loo_pruned$W))
+Ls_pruned <- sort(unique(af_loo_pruned$L))
+
+contour(Ws_full, Ls_full, t(elpd_mat_full), ylab = "L (m)", xlab = "W (km)", axes = FALSE, levels = c(8,20,40,60,80,100,120,140))
+abline(h = best_af_full$L, v = best_af_full$W, lty = 3)
+points(af_loo_full$W, af_loo_full$L, pch = 1, col = "grey", cex = 0.5)
+points(best_af_full$W, best_af_full$L, pch = 3, col = "red")
+axis(2, at = seq(0, 10, 2), labels = seq(0, 10, 2)); box(); # title("B.", adj = 0)
+axis(1, at = seq(0,2400,400), labels = seq(0,2400,400)/1000, las= 1)
+title(main = "A.", adj = 0)
+title(main = "Full stream network", adj = 1)
+
+contour(Ws_pruned, Ls_pruned, t(elpd_mat_pruned), ylab = "L (m)", xlab = "W (km)", axes = FALSE, levels = c(86,100,150,200,250,300,350,400))
+abline(h = best_af_pruned$L, v = best_af_pruned$W, lty = 3)
+points(af_loo_pruned$W, af_loo_pruned$L, pch = 1, col = "grey", cex = 0.5)
+points(best_af_pruned$W, best_af_pruned$L, pch = 3, col = "red")
+axis(2, at = seq(0, 70, 10), labels = seq(0, 70, 10)); box(); # title("B.", adj = 0)
+axis(1, at = seq(0,2400,400), labels = seq(0,2400,400)/1000, las= 1)
+title(main = "B.", adj = 0)
+title(main = "Pruned stream network", adj = 1)
+
+plot(Ls_full,elpd_mat_full[,which(Ws_full == 1600)], 
+     type ="l", xlab = "L (m)", 
+     ylim = c(0, max(elpd_mat_pruned[which(Ls_pruned < 20),which(Ws_pruned == 200)])),
+     xlim = c(0, 10),
+     ylab = expression(Delta * "LOO-IC"), axes = FALSE)
+lines(Ls_pruned[which(Ls_pruned < 20)], elpd_mat_pruned[which(Ls_pruned < 20),which(Ws_pruned == 200)], lty = 2)
+axis(1, at = seq(0, 10, 2), labels = seq(0, 10, 2))
+axis(2, las = 1)
+box(bty = "l")
+abline(h = c(8), lty = 3)
+title(main = "C.", adj = 0)
+legend("topleft", lty = c(1,2), legend = c("Full network (W = 1.6 km)","Pruned network (W = 0.2 km)"), bty = "n")
+
+plot(Ws_full,elpd_mat_full[which(Ls_full == 1),], type ="l",
+     xlab = "W (km)", ylab = expression(Delta * "LOO-IC"), axes = FALSE,
+     ylim = c(0, max(elpd_mat_pruned[which(Ls_pruned < 20),which(Ws_pruned == 200)])),
+     xlim = c(200, 2200))
+lines(Ws_pruned, elpd_mat_pruned[which(Ls_pruned == 1),], lty = 2)
+axis(1, at = seq(0,2400,400), labels = seq(0,2400,400)/1000, las= 1)
+axis(2, las = 1); box(bty = "l")
+abline(h = c(8), lty = 3)
+title(main = "D.", adj = 0)
+legend("topleft", lty = c(1,2), legend = c("Full network (L = 1 m)","Pruned network (L = 1 m)"), bty = "n")
+
+```
+
 
 ### Optimal EI parameterization
 
@@ -297,7 +404,7 @@ sWs <- unique(n_way_comparison$sW[n_way_comparison$sW != Inf]); sWs <- sWs[order
 #| fig-width: 7
 #| fig-height: 4
 #| message: false
-#| fig-cap: "A. contour plot of difference in LOO-IC from the best model ($\delta$LOO-IC), as a function of L and sW (distance along small, unsampleable streams) with W = Inf (i.e. no attenuation along large streams). The three filled points indicate variants for which $\delta$LOO-IC < 4, and match the three points at x = Infinity in B. The optimal variant was L = 1, sW = 4. B. $\delta$LOO-IC for two ot the optimal combinations of L and sW with varying W.  The optimal value of W is Infinity."
+#| fig-cap: "A. contour plot of difference in LOO-IC from the best model ($\delta$LOO-IC), as a function of L and sW (distance along small, unsampleable streams) with W = Inf (i.e. no attenuation along large streams). The three filled points indicate variants for which $\delta$LOO-IC < 8, and match the three points at x = Infinity in B. The optimal variant was L = 1, sW = 4. B. $\delta$LOO-IC for two ot the optimal combinations of L and sW with varying W.  The optimal value of W is Infinity."
 
 n_way_comparison <- read.csv("temp/ei_multi_taxon_loo_comparison.csv", row.names = 1)
 
@@ -314,7 +421,10 @@ for(i in 1:length(Ls)){
   }
 }
 
-par(mfrow = c(1,2), mar = c(4,4,1,0))
+# set layout:
+par(mar = c(4,4,1,1))
+layout(matrix(c(1,2,3,4), 2,2, byrow = TRUE), widths = c(8,8), heights = c(10,8))
+
 contour(log(sWs), log(Ls + 1), t(elpd_mat), ylab = "L (m)", 
         xlim = log(c(2,100)),
         xlab = "sW (m)", axes = FALSE, levels = c(5,10,20,40,80,120))
@@ -331,7 +441,7 @@ Ws_8 <- n_way_comparison[grep("ei_L2_sW8_",n_way_comparison$model),]
 Ws_1 <- n_way_comparison[grep("ei_L1_sW4_",n_way_comparison$model),]
 Ws_1 <- Ws_1[Ws_1$W != "4800",]  # unnecessary out of order point
 # # Adjust Ws_16 so that the delta loo_ics are anchored on (the more optimal Ws_1)
-Ws_16$looic_diff <- Ws_16$looic_diff + (Ws_16$looic[1] - Ws_1$looic[1])
+# Ws_16$looic_diff <- Ws_16$looic_diff + (Ws_16$looic[1] - Ws_1$looic[1])
 
 plot(log(Ws_16$W[Ws_16$W != Inf]), Ws_16$looic_diff[Ws_16$W != Inf], type = "b", 
      xlim = log(c(200,1e5)), ylim = c(0,600), axes = FALSE, xlab = "W (km)", 
@@ -347,6 +457,32 @@ axis(2, las = 1, cex.axis = 0.8); box(bty="l")
 legend("topright", pch = 21, pt.bg = c("lightblue", "red","grey"),
        legend = c("L 1 m, sW 4 m", "L 4 m, sW 16 m","L 2 m sW 8 m"), cex = 0.75)
 title(main = "B.", adj = 0)
+
+plot(Ls, elpd_mat[,which(sWs == 4)], 
+     type ="l", xlab = "L (m)", 
+     ylim = c(0, 150),
+     xlim = c(0, 16),
+     ylab = expression(Delta * "LOO-IC"), axes = FALSE)
+lines(Ls, elpd_mat[ ,which(sWs == 16)], lty = 2)
+axis(1, at = seq(0, 20, 4), labels = seq(0, 20, 4))
+axis(2, las = 1)
+box(bty = "l")
+abline(h = c(8), lty = 3)
+title(main = "C.", adj = 0)
+legend("topleft", lty = c(1,2), legend = c("sW = 4 m","sW = 16 m"), bty = "n")
+
+plot(log(sWs), elpd_mat[which(Ls == 1),], 
+     type ="l", xlab = "sW (m)", 
+     ylim = c(0, 150),
+     xlim = c(0, log(800)),
+     ylab = expression(Delta * "LOO-IC"), axes = FALSE)
+lines(log(sWs), elpd_mat[which(Ls == 4), ], lty = 2)
+axis(1, at = log(sWs[seq(1,length(sWs),2)]), labels = sWs[seq(1,length(sWs),2)])
+axis(2, las = 1)
+box(bty = "l")
+abline(h = c(8), lty = 3)
+title(main = "D.", adj = 0)
+legend("topleft", lty = c(1,2), legend = c("L = 1 m", "L = 4 m"), bty = "n")
 
 # ei_vars <- readRDS("~/uomShare/wergStaff/ChrisW/git-data/mwstr/impervious/sites_ei_sW_W_vars.rds")
 # min(cor(ei_vars[c("ei_L2_sW8_WInf","ei_L2_sW16_WInf","ei_L2_sW32_WInf","ei_L1_sW8_WInf",

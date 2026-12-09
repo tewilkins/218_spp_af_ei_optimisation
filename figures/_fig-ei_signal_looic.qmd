@@ -1,0 +1,116 @@
+```{r}
+#| label: fig-ei_signal_looic
+#| fig-width: 8
+#| fig-height: 6
+#| message: false
+#| warning: false
+#| echo: false
+#| fig-cap: "Panel A shows a contour plot of differences in Leave-One-Out Information Criterion (ΔLOO-IC) from the optimal SIGNAL score model (given by ΔLOO-IC = 0) for weighted impervious cover with varying parameterisations of in-stream (W, in kilometers), overland (L, in meters), and small stream (sW, in meters) half-decay distances (HDDs). The red cross shows the variant with ΔLOO-IC = 0. Empty grey points show variants of L and sW that were trialed in the study. Panel B shows ΔLOO-IC profiles for W for three variants of L and sW, including unweighted W, represented by solid shapes (△, ○ and ▽, optimal model in red and others in grey). Panels C and D show ΔLOO-IC profiles for L given plausible sW (1 m and 64 m HDD), and sW given plausible L (100 m and 1600 m HDD). The horizontal dashed line in panels B, C and D show the threshold for ΔLOO-IC = 8, which is used to identify the range of HDDs that are equally plausible (i.e., ΔLOO-IC < 8)."
+
+loo_ei_signal <- readRDS(here::here("ei_optm/loo_ei_signal.rds"))
+
+# recalculate the LOOIC differences to be relative to the best W = Inf model:
+loo_ei_signal$looic_diff <- loo_ei_signal$looic - min(loo_ei_signal$looic)
+
+Ls <- unique(loo_ei_signal$L[loo_ei_signal$L != Inf & loo_ei_signal$W == 4800]); Ls <- Ls[order(Ls)]; 
+sWs <- unique(loo_ei_signal$sW[loo_ei_signal$sW != Inf  & loo_ei_signal$W == 4800]); sWs <- sWs[order(sWs)];
+
+elpd_mat <- matrix(nrow = length(Ls), ncol = length(sWs))
+for(i in 1:length(Ls)){
+  for(j in 1:length(sWs)){
+    if(sum(loo_ei_signal$L == Ls[i] & loo_ei_signal$sW == sWs[j] & loo_ei_signal$W == 4800) > 0)
+      elpd_mat[i,j] <- loo_ei_signal$looic_diff[loo_ei_signal$L == Ls[i] & 
+                                                     loo_ei_signal$sW == sWs[j] & 
+                                                     loo_ei_signal$W == 4800]
+  }
+}
+
+textsize <- 1
+optimal_signal_ei <- loo_ei_signal[loo_ei_signal$looic_diff == 0,]
+
+# set layout:
+par(mar = c(4,4,2,2))
+layout(matrix(c(1,2,3,4), 2,2, byrow = TRUE), widths = c(8,8), heights = c(8,8))
+
+contour(log(sWs), log(Ls + 1), t(elpd_mat), ylab = "L (m)", 
+        xlim = log(c(2,3500)),
+        xlab = "sW (m)", axes = FALSE, levels = c(2,4,6,8,10,12))
+# points(log(4),log(1+1), pch = 24, bg = "lightblue")
+# points(log(8),log(2+1), pch = 21, bg = "grey")
+# points(log(16),log(4+1), pch = 25, bg = "red")
+xticks <- c(4,8,16,32,64,125,250,500,1000,2000,3200)
+axis(2, at = log(c(0,1,2,4,8,16,32,64) + 1), labels = c(0,1,2,4,8,16,32,64), las = 1, cex.axis = 0.8); 
+axis(1, at = log(xticks), labels = xticks, las = 1, cex.axis = 0.8) ; box(bty = "l")
+# Add points for each trial combination of L and sW:
+trials <- loo_ei_signal[loo_ei_signal$W == 4800 & loo_ei_signal$sW != Inf & loo_ei_signal$L != Inf,]
+points(log(trials$sW), log(trials$L + 1), pch = 1, col = "grey", cex = 0.5)
+points(log(optimal_signal_ei$sW), log(optimal_signal_ei$L + 1), pch = 3, col = "red")
+
+title(main = "A.", adj = 0)
+title(main = "W = 4.8 km", adj = 0.95)
+
+# recalculate the LOOIC differences to be relative to the best W = Inf model:
+loo_ei_signal$looic_diff <- loo_ei_signal$looic - min(loo_ei_signal$looic)
+
+Ws_16 <- loo_ei_signal[grep("ei_L64_sW3200_",rownames(loo_ei_signal)),]
+Ws_8 <- loo_ei_signal[grep("ei_L1_sW100_",rownames(loo_ei_signal)),]
+Ws_1 <- loo_ei_signal[grep("ei_L1_sW1600_",rownames(loo_ei_signal)),]
+# Ws_1 <- Ws_1[Ws_1$W != "4800",]  # unnecessary out of order point
+# Reorder Ws_1 so that the line points are connected along the increasing W values:
+Ws_1 <- Ws_1[order(Ws_1$W),]
+Ws_16 <- Ws_16[order(Ws_16$W),]
+Ws_8 <- Ws_8[order(Ws_8$W),]
+# # Adjust Ws_16 so that the delta loo_ics are anchored on (the more optimal Ws_1)
+# Ws_16$looic_diff <- Ws_16$looic_diff + (Ws_16$looic[1] - Ws_1$looic[1])
+
+plot(log(Ws_16$W[Ws_16$W != Inf]), Ws_16$looic_diff[Ws_16$W != Inf], type = "b", 
+     xlim = log(c(200,1e5)), ylim = c(0,60), axes = FALSE, xlab = "W (km)", 
+     ylab = expression(Delta * " LOO-IC"), pch = 24, bg = "red")
+abline(h = c(8), lty = 3)
+lines(log(Ws_1$W[Ws_1$W != Inf]), Ws_1$looic_diff[Ws_1$W != Inf], type = "b",
+      pch = 21, bg = "grey")
+# lines(log(Ws_16$W[Ws_16$W != Inf]), Ws_16$looic_diff[Ws_16$W != Inf], type = "b",
+#       pch = 24, bg = "red")
+lines(log(Ws_8$W[Ws_8$W != Inf]), Ws_8$looic_diff[Ws_8$W != Inf], type = "b",
+      pch = 25, bg = "grey")
+points(log(1e5),  Ws_16$looic_diff[Ws_16$W == Inf], pch = 24, bg = "red")
+points(log(1e5),  Ws_1$looic_diff[Ws_1$W == Inf], pch = 25, bg = "grey")
+
+axis(1, at = log(c(400,1600,6400,25600,1e5)), 
+     labels = c(c(0.4,1.6,6.4,25.6,Inf)), cex.axis = 0.8)
+axis(2, las = 1, cex.axis = 0.8); box(bty="l")
+legend("topright", pch = c(24, 21, 25), pt.bg = c("red", "grey", "grey"),
+       legend = c(paste("L", Ws_1$L[1], "m,", "sW", Ws_1$sW[1], "m"),
+                  paste("L", Ws_16$L[1], "m,", "sW", Ws_16$sW[1], "m"),
+                  paste("L", Ws_8$L[1], "m,", "sW", Ws_8$sW[1], "m")), cex = textsize, bty = "n")
+title(main = "B.", adj = 0)
+
+plot(Ls, elpd_mat[,which(sWs == 1600)], 
+     type ="l", xlab = "L (m)", 
+     ylim = c(0, 10),
+     xlim = c(0, 64),
+     ylab = expression(Delta * "LOO-IC"), axes = FALSE)
+lines(Ls, elpd_mat[ ,which(sWs == 100)], lty = 2)
+axis(1, at = seq(0, 64, 8), labels = seq(0, 64, 8))
+axis(2, las = 1)
+box(bty = "l")
+abline(h = c(8), lty = 3)
+title(main = "C.", adj = 0)
+title(main = "W = 4.8 km", adj = 0.95)
+legend("topleft", lty = c(1,2), legend = c("sW = 1600 m","sW = 100 m"), bty = "n", cex = textsize)
+
+plot(log(sWs), elpd_mat[which(Ls == 1),], 
+     type ="l", xlab = "sW (m)", 
+     ylim = c(0, 15),
+     xlim = c(0, log(3200)),
+     ylab = expression(Delta * "LOO-IC"), axes = FALSE)
+lines(log(sWs), elpd_mat[which(Ls == 64), ], lty = 2)
+axis(1, at = log(sWs[seq(1,length(sWs),2)]), labels = sWs[seq(1,length(sWs),2)])
+axis(2, las = 1)
+box(bty = "l")
+abline(h = c(8), lty = 3)
+title(main = "D.", adj = 0)
+title(main = "W = 4.8 km", adj = 0.95)
+legend("topleft", lty = c(1,2), legend = c("L = 1 m", "L = 64 m"), bty = "n", cex = textsize)
+
+```

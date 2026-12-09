@@ -4,6 +4,7 @@ format:
   docx:
     reference-doc: ../templates/ea-template.docx
 editor: visual
+keep-md: true
 bibliography: ../references.bib
 csl: ../csl/ecology.csl
 link-citations: true
@@ -18,7 +19,7 @@ citecolor: default
 #| error: false
 #| output: false
 
-source("functions/setup.R") 
+# source("functions/setup.R") 
 # source("https://tools.thewerg.unimelb.edu.au/data/mwstr_v13/mwstr_network_functions.R")
 source("https://raw.githubusercontent.com/tewilkins/mwbugs_functions/refs/heads/main/mwbugs_functions.R")
 
@@ -39,14 +40,50 @@ load_packages(requiredPackages) # load_packages() is a custom function to load p
 
 {{< include sections/_discussion.qmd >}}
 
-{{< include sections/_backmatter.qmd}}
+{{< include sections/_backmatter.qmd >}}
 
-## 6. Acknowledgements
+## Tables
 
-## 7. Author Contributions
+::: landscape
 
-## 8. Tables
+{{< include tables/_tbl-predictor_variables.qmd >}}
 
-## 9. Figures
+:::
 
-## 10. References
+\newpage
+
+::: landscape
+
+{{< include tables/_tbl-HDD_summaries.qmd >}}
+
+:::
+
+\newpage
+
+## Figures
+
+{{< include figures/_fig-little_stringy_bark_creek.qmd >}}
+
+\newpage
+
+{{< include figures/_fig-full_vs_sampleable_map.qmd >}}
+
+\newpage
+
+{{< include figures/_fig-af_mt_looic.qmd >}}
+
+\newpage
+
+{{< include figures/_fig-ei_mt_looic.qmd >}}
+
+\newpage
+
+{{< include figures/_fig-af_signal_looic.qmd >}}
+
+\newpage
+
+{{< include figures/_fig-ei_signal_looic.qmd >}}
+
+\newpage
+
+## References
